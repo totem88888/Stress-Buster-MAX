@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>스트레스 해소 팡팡 MAX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ef4444; /* Red */
+            --fever: #f59e0b; /* Amber/Gold */
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #111827;
+            background-image: radial-gradient(#374151 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow: hidden;
+            touch-action: none; /* 모바일 브라우저 제스처 차단 */
+        }
+
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+
+        /* 타격 애니메이션 */
+        @keyframes hitShake {
+            0% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+            20% { transform: translate(-8px, 5px) scale(0.9); filter: brightness(1.5) sepia(1) hue-rotate(-50deg) saturate(5); }
+            40% { transform: translate(8px, -5px) scale(0.95); }
+            60% { transform: translate(-4px, 4px) scale(0.98); }
+            80% { transform: translate(4px, -4px) scale(0.99); }
+            100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+        }
+
+        .anim-hit {
+            animation: hitShake 0.15s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        /* 피버 모드 화면 흔들림 */
+        @keyframes feverShake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        .fever-mode-bg {
+            animation: feverShake 0.3s infinite;
+            box-shadow: inset 0 0 50px rgba(239, 68, 68, 0.5), 0 0 30px rgba(239, 68, 68, 0.8) !important;
+            border-color: #ef4444 !important;
+        }
+
+        /* 데미지 텍스트 애니메이션 */
+        @keyframes damageFloat {
+            0% { opacity: 1; transform: translateY(0) scale(1) rotate(random(-15, 15)deg); }
+            50% { transform: translateY(-50px) scale(1.5); }
+            100% { opacity: 0; transform: translateY(-100px) scale(1); }
+        }
+
+        .damage-text {
+            position: absolute;
+            color: #fff;
+            font-family: 'Black Han Sans', sans-serif;
+            font-size: 2rem;
+            pointer-events: none;
+            user-select: none;
+            animation: damageFloat 0.6s ease-out forwards;
+            text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 0 10px red;
+            z-index: 100;
+        }
+
+        /* 콤보 텍스트 애니메이션 */
+        @keyframes comboPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3) rotate(-5deg); color: #fbbf24; }
+            100% { transform: scale(1); }
+        }
+
+        .anim-combo {
+            animation: comboPop 0.2s ease-out;
+        }
+
+        /* 레벨업 텍스트 */
+        @keyframes levelUpAnim {
+            0% { opacity: 0; transform: translate(-50%, 50%) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -150%) scale(1.5); }
+        }
+
+        .level-up-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fbbf24;
+            font-family: 'Black Han Sans', sans-serif;
+            font-size: 4rem;
+            text-shadow: 4px 4px 0 #000;
+            pointer-events: none;
+            z-index: 150;
+            opacity: 0;
+            white-space: nowrap;
+        }
+
+        .show-levelup {
+            animation: levelUpAnim 1.5s ease-in-out forwards;
+        }
+
+        /* 프로그레스 바 부드러운 전환 */
+        .bar-transition {
+            transition: width 0.1s ease-out;
+        }
+
+        #target-image-container {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen text-gray-800 p-2 sm:p-4">
+
+    <!-- 메인 앱 컨테이너 -->
+    <div class="w-full max-w-md flex flex-col gap-4 z-10">
+        
+        <!-- 캡처 영역 (포스터 컨셉) -->
+        <div id="capture-area" class="bg-gray-200 rounded-lg shadow-2xl p-4 sm:p-6 flex flex-col items-center relative overflow-hidden border-8 border-gray-800 transition-all duration-300">
+            
+            <!-- 레벨업 알림 (숨김 상태) -->
+            <div id="levelup-alert" class="level-up-text">LEVEL UP!</div>
+
+            <!-- 상단 헤더 (수배서 느낌) -->
+            <div class="w-full text-center border-b-4 border-gray-800 pb-2 mb-4">
+                <h1 class="title-font text-4xl sm:text-5xl text-gray-900 tracking-wider">WANTED</h1>
+                <p class="text-sm font-bold text-red-600 tracking-widest mt-1">DEAD OR ALIVE (OR STRESSED)</p>
+            </div>
+
+            <!-- 점수 및 레벨 정보 -->
+            <div class="w-full flex justify-between items-end mb-4 px-2">
+                <div>
+                    <div class="text-xs font-bold text-gray-500">LEVEL</div>
+                    <div id="level-display" class="title-font text-3xl text-gray-800">1</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs font-bold text-gray-500">TOTAL SCORE</div>
+                    <div id="score-display" class="title-font text-3xl text-red-600">0</div>
+                </div>
+            </div>
+
+            <!-- 체력 바 (HP) -->
+            <div class="w-full bg-gray-800 rounded-full h-4 sm:h-5 mb-6 relative overflow-hidden border-2 border-gray-900 shadow-inner">
+                <div id="hp-bar" class="bg-red-500 h-full bar-transition" style="width: 100%;"></div>
+                <div class="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs font-bold text-white text-shadow">
+                    HP <span id="hp-text" class="ml-1">10/10</span>
+                </div>
+            </div>
+
+            <!-- 타겟 타격 영역 -->
+            <div class="relative mb-6">
+                <!-- 콤보 표시기 -->
+                <div id="combo-container" class="absolute -top-6 -right-6 z-20 text-right opacity-0 transition-opacity">
+                    <div class="text-xs font-bold text-gray-600 italic">COMBO</div>
+                    <div id="combo-display" class="title-font text-4xl text-orange-500 text-shadow-sm">x1</div>
+                </div>
+
+                <!-- 타겟 이미지 -->
+                <div id="target-image-container" class="relative w-48 h-48 sm:w-60 sm:h-60 cursor-pointer rounded-full shadow-[0_10px_20px_rgba(0,0,0,0.5)] border-8 border-gray-800 overflow-hidden bg-white">
+                    <img id="target-image" class="w-full h-full object-cover pointer-events-none select-none" 
+                         src="data:image/svg+xml;utf8,<svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'><rect width='100' height='100' fill='%23fcd34d'/><circle cx='50' cy='50' r='40' fill='%23fef3c7' stroke='%23d97706' stroke-width='4'/><path d='M 30 35 L 45 45 M 30 45 L 45 35' stroke='%23000' stroke-width='4' stroke-linecap='round'/><path d='M 70 35 L 55 45 M 70 45 L 55 35' stroke='%23000' stroke-width='4' stroke-linecap='round'/><path d='M 40 70 Q 50 60 60 70' fill='none' stroke='%23000' stroke-width='5' stroke-linecap='round'/></svg>" 
+                         alt="타겟" draggable="false" />
+                    <!-- 맞았을 때 피/멍 효과를 위한 오버레이 (선택적 구현) -->
+                    <div id="damage-overlay" class="absolute inset-0 bg-red-600 opacity-0 transition-opacity pointer-events-none mix-blend-multiply"></div>
+                </div>
+            </div>
+
+            <!-- 분노(Fever) 게이지 -->
+            <div class="w-full">
+                <div class="flex justify-between items-center mb-1 px-1">
+                    <span class="text-xs font-bold text-orange-600">RAGE METER</span>
+                    <span id="fever-text" class="text-xs font-bold text-orange-600">0%</span>
+                </div>
+                <div class="w-full bg-gray-300 rounded-sm h-3 sm:h-4 border border-gray-400 overflow-hidden relative">
+                    <div id="fever-bar" class="bg-gradient-to-r from-yellow-400 to-orange-500 h-full bar-transition" style="width: 0%;"></div>
+                    <!-- 피버 활성화 시 반짝임 효과 -->
+                    <div id="fever-sparkle" class="absolute inset-0 bg-white opacity-0 transition-opacity duration-200"></div>
+                </div>
+            </div>
+            
+            <!-- 장식용 바코드 -->
+            <div class="mt-6 w-full flex justify-center opacity-50 pointer-events-none">
+                <div class="h-8 flex gap-1 items-end">
+                    <div class="w-1 h-full bg-gray-800"></div><div class="w-2 h-full bg-gray-800"></div><div class="w-1 h-full bg-gray-800"></div><div class="w-3 h-full bg-gray-800"></div><div class="w-1 h-full bg-gray-800"></div><div class="w-2 h-full bg-gray-800"></div><div class="w-1 h-full bg-gray-800"></div><div class="w-4 h-full bg-gray-800"></div><div class="w-1 h-full bg-gray-800"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 컨트롤 패널 (캡처 제외) -->
+        <div class="bg-gray-800 rounded-xl shadow-lg p-4 flex flex-col gap-3 border border-gray-700">
+            <div class="flex gap-2 w-full">
+                <label for="image-upload" class="flex-1 bg-gray-700 text-gray-200 font-bold py-3 px-4 rounded-lg text-center cursor-pointer hover:bg-gray-600 transition-colors border border-gray-600 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" /></svg>
+                    타겟 사진 변경
+                </label>
+                <input id="image-upload" type="file" accept="image/*" class="hidden" />
+                
+                <button id="reset-btn" class="bg-red-900 text-red-200 font-bold py-3 px-4 rounded-lg hover:bg-red-800 transition-colors border border-red-700">
+                    초기화
+                </button>
+            </div>
+            
+            <button id="download-btn" class="w-full bg-blue-600 text-white font-bold py-3 sm:py-4 rounded-lg shadow hover:bg-blue-500 active:bg-blue-700 transition-colors flex justify-center items-center gap-2 border border-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                인증샷 다운로드 (현재 상태 저장)
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // === 게임 상태 변수 ===
+        let state = {
+            score: 0,
+            level: 1,
+            hp: 10,
+            maxHp: 10,
+            combo: 0,
+            fever: 0, // 0 to 100
+            isFeverMode: false,
+            comboTimer: null,
+            feverTimer: null
+        };
+
+        // === DOM 요소 ===
+        const els = {
+            hitArea: document.getElementById('target-image-container'),
+            targetImg: document.getElementById('target-image'),
+            damageOverlay: document.getElementById('damage-overlay'),
+            captureArea: document.getElementById('capture-area'),
+            scoreDisp: document.getElementById('score-display'),
+            levelDisp: document.getElementById('level-display'),
+            hpBar: document.getElementById('hp-bar'),
+            hpText: document.getElementById('hp-text'),
+            comboContainer: document.getElementById('combo-container'),
+            comboDisp: document.getElementById('combo-display'),
+            feverBar: document.getElementById('fever-bar'),
+            feverText: document.getElementById('fever-text'),
+            feverSparkle: document.getElementById('fever-sparkle'),
+            levelupAlert: document.getElementById('levelup-alert'),
+            uploadBtn: document.getElementById('image-upload'),
+            downloadBtn: document.getElementById('download-btn'),
+            resetBtn: document.getElementById('reset-btn')
+        };
+
+        // === 오디오 시스템 (Web Audio API) ===
+        let audioCtx = null;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        const SoundEngine = {
+            playHit: () => {
+                if(!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                // 타격음 (낮은 주파수로 퍽 소리)
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150 + Math.random() * 50, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.1);
+                
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            },
+            playFeverHit: () => {
+                if(!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.15);
+                
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            },
+            playLevelUp: () => {
+                if(!audioCtx) return;
+                const notes = [440, 554, 659, 880]; // A장조 아르페지오
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    
+                    const startTime = audioCtx.currentTime + (i * 0.1);
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.3, startTime + 0.05);
+                    gain.gain.linearRampToValueAtTime(0, startTime + 0.3);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.3);
+                });
+            },
+            playFeverStart: () => {
+                if(!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 0.5);
+                
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.2);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            }
+        };
+
+        // === 시각 효과 함수 ===
+        function createDamageText(x, y, damage, isCritical) {
+            const text = document.createElement('div');
+            text.textContent = isCritical ? `CRITICAL -${damage}!` : `-${damage}`;
+            text.className = 'damage-text';
+            if (isCritical) {
+                text.style.color = '#fbbf24';
+                text.style.fontSize = '2.5rem';
+                text.style.zIndex = '110';
+            }
+            
+            const rect = els.captureArea.getBoundingClientRect();
+            const offsetX = (Math.random() - 0.5) * 60;
+            
+            text.style.left = `${x - rect.left + offsetX}px`;
+            text.style.top = `${y - rect.top - 20}px`;
+            
+            els.captureArea.appendChild(text);
+            setTimeout(() => text.remove(), 600);
+        }
+
+        // === 게임 로직 함수 ===
+        function updateUI() {
+            els.scoreDisp.textContent = state.score.toLocaleString();
+            els.levelDisp.textContent = state.level;
+            
+            // HP 업데이트
+            const hpPercent = Math.max(0, (state.hp / state.maxHp) * 100);
+            els.hpBar.style.width = `${hpPercent}%`;
+            els.hpText.textContent = `${Math.ceil(state.hp)}/${state.maxHp}`;
+            
+            // 체력이 적을 때 체력바 색상 변경 및 오버레이
+            if (hpPercent < 30) els.hpBar.className = 'bg-red-700 h-full bar-transition';
+            else if (hpPercent < 60) els.hpBar.className = 'bg-orange-500 h-full bar-transition';
+            else els.hpBar.className = 'bg-green-500 h-full bar-transition';
+
+            els.damageOverlay.style.opacity = 1 - (hpPercent / 100);
+
+            // 피버 바 업데이트
+            els.feverBar.style.width = `${state.fever}%`;
+            els.feverText.textContent = `${Math.floor(state.fever)}%`;
+            
+            if (state.isFeverMode) {
+                els.feverBar.className = 'bg-white h-full bar-transition';
+                els.captureArea.classList.add('fever-mode-bg');
+            } else {
+                els.feverBar.className = 'bg-gradient-to-r from-yellow-400 to-orange-500 h-full bar-transition';
+                els.captureArea.classList.remove('fever-mode-bg');
+            }
+
+            // 콤보 업데이트
+            if (state.combo > 1) {
+                els.comboContainer.style.opacity = '1';
+                els.comboDisp.textContent = `x${state.combo}`;
+                // 콤보 텍스트 애니메이션 재시작
+                els.comboDisp.classList.remove('anim-combo');
+                void els.comboDisp.offsetWidth;
+                els.comboDisp.classList.add('anim-combo');
+            } else {
+                els.comboContainer.style.opacity = '0';
+            }
+        }
+
+        function triggerLevelUp() {
+            state.level++;
+            state.maxHp = Math.floor(state.maxHp * 1.5);
+            state.hp = state.maxHp;
+            
+            SoundEngine.playLevelUp();
+            
+            els.levelupAlert.classList.remove('show-levelup');
+            void els.levelupAlert.offsetWidth;
+            els.levelupAlert.classList.add('show-levelup');
+        }
+
+        function startFeverMode() {
+            state.isFeverMode = true;
+            state.fever = 100;
+            SoundEngine.playFeverStart();
+            
+            els.feverSparkle.classList.add('animate-pulse');
+            els.feverSparkle.style.opacity = '0.5';
+
+            // 피버 모드 지속 및 게이지 감소
+            clearInterval(state.feverTimer);
+            state.feverTimer = setInterval(() => {
+                state.fever -= 2; // 1초에 20% 감소 (약 5초 지속)
+                if (state.fever <= 0) {
+                    state.fever = 0;
+                    state.isFeverMode = false;
+                    clearInterval(state.feverTimer);
+                    els.feverSparkle.style.opacity = '0';
+                    els.feverSparkle.classList.remove('animate-pulse');
+                }
+                updateUI();
+            }, 100);
+        }
+
+        // === 핵심 타격 이벤트 ===
+        els.hitArea.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            initAudio();
+
+            // 1. 콤보 계산
+            state.combo++;
+            clearTimeout(state.comboTimer);
+            state.comboTimer = setTimeout(() => {
+                state.combo = 0;
+                updateUI();
+            }, 1500); // 1.5초 안 때리면 콤보 리셋
+
+            // 2. 데미지 및 점수 계산
+            let baseDamage = 1;
+            let comboMulti = 1 + (state.combo * 0.1);
+            let isCritical = state.isFeverMode;
+            
+            let finalDamage = Math.floor(baseDamage * comboMulti * (isCritical ? 3 : 1));
+            
+            state.hp -= finalDamage;
+            state.score += finalDamage * 10;
+
+            // 3. 피버 게이지 상승 (피버 모드가 아닐 때만)
+            if (!state.isFeverMode) {
+                state.fever = Math.min(100, state.fever + 4 + (state.combo * 0.1));
+                if (state.fever >= 100) startFeverMode();
+            }
+
+            // 4. 레벨업 체크
+            if (state.hp <= 0) triggerLevelUp();
+
+            // 5. 시각 & 청각 효과
+            if (isCritical) SoundEngine.playFeverHit();
+            else SoundEngine.playHit();
+
+            createDamageText(e.clientX || e.touches[0].clientX, e.clientY || e.touches[0].clientY, finalDamage, isCritical);
+            
+            // 타겟 이미지 쉐이크 애니메이션
+            els.targetImg.classList.remove('anim-hit');
+            void els.targetImg.offsetWidth;
+            els.targetImg.classList.add('anim-hit');
+
+            updateUI();
+        });
+
+        // === 기타 버튼 이벤트 ===
+        
+        // 이미지 업로드
+        els.uploadBtn.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    els.targetImg.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 초기화
+        els.resetBtn.addEventListener('click', () => {
+            if(confirm('정말 진행 상황을 초기화하시겠습니까?')) {
+                state = {
+                    score: 0, level: 1, hp: 10, maxHp: 10, combo: 0, fever: 0, isFeverMode: false,
+                    comboTimer: null, feverTimer: null
+                };
+                els.damageOverlay.style.opacity = '0';
+                els.levelupAlert.classList.remove('show-levelup');
+                updateUI();
+            }
+        });
+
+        // 화면 저장
+        els.downloadBtn.addEventListener('click', () => {
+            const originalText = els.downloadBtn.innerHTML;
+            els.downloadBtn.innerHTML = '저장 중... ⏳';
+            els.downloadBtn.disabled = true;
+
+            // 캡처 시 피버 진동 효과 잠시 해제 (깔끔한 캡처를 위해)
+            const wasFever = els.captureArea.classList.contains('fever-mode-bg');
+            if (wasFever) els.captureArea.classList.remove('fever-mode-bg');
+
+            // 테두리 둥글기 오류 방지를 위해 임시 스타일 조정
+            const originalBorder = els.captureArea.style.borderRadius;
+            els.captureArea.style.borderRadius = '0px';
+
+            setTimeout(() => {
+                html2canvas(els.captureArea, {
+                    backgroundColor: '#e5e7eb', // gray-200
+                    scale: 2,
+                    useCORS: true
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `WANTED_LV${state.level}_SCORE${state.score}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                }).catch(err => {
+                    alert('저장에 실패했습니다.');
+                }).finally(() => {
+                    // 상태 복구
+                    els.downloadBtn.innerHTML = originalText;
+                    els.downloadBtn.disabled = false;
+                    els.captureArea.style.borderRadius = originalBorder;
+                    if (wasFever) els.captureArea.classList.add('fever-mode-bg');
+                });
+            }, 100);
+        });
+
+        // 초기화 실행
+        updateUI();
+
+    </script>
+</body>
+</html>
